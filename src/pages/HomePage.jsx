@@ -224,12 +224,145 @@ function HomePage() {
         className="particle-canvas"
         aria-label="Dynamic particle animation in the background with floating particles, connecting lines, and ripple effects that react to mouse movement and clicks."
       ></canvas>
+      
       <div className="hero" ref={heroRef}>
         <h1>
           Welcome to <span className="highlight">Vision Talk</span>
         </h1>
-        <p>Your AI-powered assistant for the visually impaired.</p>
+        <p className="hero-subtitle">Your AI-powered assistant combining vision, voice, and intelligence for enhanced accessibility.</p>
+        <div className="hero-buttons">
+          <a href="/chat" className="cta-button primary">Get Started</a>
+          <a href="/login" className="cta-button secondary">Login to Save</a>
+        </div>
       </div>
+
+      <section className="features-section">
+        <h2 className="section-title">What is Vision Talk?</h2>
+        <p className="section-description">
+          Vision Talk is an innovative AI-powered platform designed to assist visually impaired individuals 
+          and anyone who needs intelligent visual analysis. Using advanced computer vision, natural language processing, 
+          and text-to-speech technology, Vision Talk makes the digital world more accessible.
+        </p>
+
+        <div className="features-grid">
+          <div className="feature-card glass">
+            <div className="feature-icon">💬</div>
+            <h3>AI Chat Assistant</h3>
+            <p>Engage in natural conversations with our intelligent AI assistant powered by Google's Gemini. Ask questions, get information, and receive helpful responses.</p>
+          </div>
+
+          <div className="feature-card glass">
+            <div className="feature-icon">👁️</div>
+            <h3>Image Recognition</h3>
+            <p>Upload or capture images to get detailed descriptions. Our AI identifies objects, reads text, recognizes scenes, and describes what it sees.</p>
+          </div>
+
+          <div className="feature-card glass">
+            <div className="feature-icon">🎯</div>
+            <h3>Real-time Detection</h3>
+            <p>Use your camera for live object detection with YOLOv8. Perfect for identifying items, navigating spaces, and understanding your surroundings.</p>
+          </div>
+
+          <div className="feature-card glass">
+            <div className="feature-icon">🎙️</div>
+            <h3>Voice Interaction</h3>
+            <p>Speak naturally using speech recognition. Listen to responses with customizable text-to-speech including voice cloning capabilities.</p>
+          </div>
+
+          <div className="feature-card glass">
+            <div className="feature-icon">📖</div>
+            <h3>Story Generation</h3>
+            <p>Transform images into creative stories. Get narrative descriptions that bring visual content to life through words.</p>
+          </div>
+
+          <div className="feature-card glass">
+            <div className="feature-icon">🎵</div>
+            <h3>Music Generation</h3>
+            <p>Create background music based on image moods and contexts using Meta's AudioCraft AI technology.</p>
+          </div>
+
+          <div className="feature-card glass">
+            <div className="feature-icon">🧠</div>
+            <h3>Learning Mode</h3>
+            <p>Engage with educational content derived from images. Perfect for students and curious minds wanting to learn more.</p>
+          </div>
+
+          <div className="feature-card glass">
+            <div className="feature-icon">🗺️</div>
+            <h3>Navigation Help</h3>
+            <p>Get directional guidance and spatial understanding from images to help navigate unfamiliar environments.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="how-it-works">
+        <h2 className="section-title">How It Works</h2>
+        <div className="steps">
+          <div className="step">
+            <div className="step-number">1</div>
+            <h3>Start a Conversation</h3>
+            <p>Begin chatting with our AI assistant - no login required! Use text or voice input.</p>
+          </div>
+          <div className="step">
+            <div className="step-number">2</div>
+            <h3>Share Images</h3>
+            <p>Upload photos or use your camera to capture what you want to understand.</p>
+          </div>
+          <div className="step">
+            <div className="step-number">3</div>
+            <h3>Get Insights</h3>
+            <p>Receive detailed descriptions, answers, stories, or any assistance you need.</p>
+          </div>
+          <div className="step">
+            <div className="step-number">4</div>
+            <h3>Login to Save</h3>
+            <p>Sign in with Google to save your chat history and access it across devices.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="tech-stack">
+        <h2 className="section-title">Powered By Advanced AI</h2>
+        <div className="tech-grid">
+          <div className="tech-item">
+            <h4>🤖 Google Gemini</h4>
+            <p>Advanced conversational AI and vision understanding</p>
+          </div>
+          <div className="tech-item">
+            <h4>🎯 YOLOv8</h4>
+            <p>State-of-the-art real-time object detection</p>
+          </div>
+          <div className="tech-item">
+            <h4>🎵 AudioCraft</h4>
+            <p>AI-powered music generation by Meta</p>
+          </div>
+          <div className="tech-item">
+            <h4>🗣️ Text-to-Speech</h4>
+            <p>Natural voice synthesis with cloning support</p>
+          </div>
+          <div className="tech-item">
+            <h4>🔥 Firebase</h4>
+            <p>Secure authentication and cloud storage</p>
+          </div>
+          <div className="tech-item">
+            <h4>⚛️ React</h4>
+            <p>Modern, responsive user interface</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="cta-section">
+        <h2>Ready to Experience Vision Talk?</h2>
+        <p>Start using our AI assistant today - completely free, no signup required!</p>
+        <div className="cta-buttons">
+          <a href="/chat" className="cta-button primary large">Start Chatting Now</a>
+          <a href="/detect" className="cta-button secondary large">Try Object Detection</a>
+        </div>
+      </section>
+
+      <footer className="home-footer">
+        <p>© 2026 Vision Talk - Empowering accessibility through AI</p>
+      </footer>
     </div>
   );
 }
