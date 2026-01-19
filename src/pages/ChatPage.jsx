@@ -17,9 +17,18 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import AudiotrackIcon from '@mui/icons-material/Audiotrack';
 import './ChatPage.css';
-import { db, auth } from '../config/firebase';
+import { db } from '../config/firebase';
 import { collection, doc, setDoc, updateDoc, arrayUnion, serverTimestamp, query, getDocs, deleteDoc, orderBy } from 'firebase/firestore';
-import { onAuthStateChanged } from 'firebase/auth';
+
+// Get or create a local user ID for anonymous users
+const getLocalUserId = () => {
+  let userId = localStorage.getItem('localUserId');
+  if (!userId) {
+    userId = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    localStorage.setItem('localUserId', userId);
+  }
+  return userId;
+};
 
 function ChatUI() {
   const [messages, setMessages] = useState([]);
@@ -32,8 +41,7 @@ function ChatUI() {
   const [selectedExtension, setSelectedExtension] = useState(null);
   const [chatId, setChatId] = useState(localStorage.getItem('chatId') || null);
   const [chatHistory, setChatHistory] = useState([]);
-  const [user, setUser] = useState(null);
-  const [isLoadingAuth, setIsLoadingAuth] = useState(true);
+  const userId = getLocalUserId(); // Use local user ID instead of auth
   const [isProcessing, setIsProcessing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isSidebarHidden, setIsSidebarHidden] = useState(false);
@@ -174,25 +182,19 @@ function ChatUI() {
   }, [cameraStream]);
 
   // Initialize a new chat session in Firestore
-  const initializeChatSession = async (currentUser) => {
-    if (!currentUser) {
-      console.error('User not authenticated in initializeChatSession');
-      announceStatus('Please sign in to start a chat.');
-      return;
-    }
-
+  const initializeChatSession = async () => {
     const newChatId = Date.now().toString();
-    const chatRef = doc(db, 'users', currentUser.uid, 'sessions', newChatId);
+    const chatRef = doc(db, 'users', userId, 'sessions', newChatId);
     try {
       await setDoc(chatRef, {
         createdAt: serverTimestamp(),
         messages: [],
       });
-      console.log(`Chat session initialized with ID: ${newChatId} for user: ${currentUser.uid}`);
+      console.log(`Chat session initialized with ID: ${newChatId} for user: ${userId}`);
       setChatId(newChatId);
       localStorage.setItem('chatId', newChatId);
       setMessages([]);
-      await fetchChatHistory(currentUser);
+      await fetchChatHistory();
     } catch (err) {
       console.error('Error initializing chat session:', err.message, err.code);
       announceStatus('Failed to start a new chat. Please try again.');
@@ -207,7 +209,7 @@ function ChatUI() {
       return;
     }
 
-    const chatRef = doc(db, 'users', user.uid, 'sessions', chatId);
+    const chatRef = doc(db, 'users', userId, 'sessions', chatId);
     try {
       await updateDoc(chatRef, {
         messages: arrayUnion({
@@ -223,11 +225,9 @@ function ChatUI() {
   };
 
   // Fetch chat history for the current user
-  const fetchChatHistory = async (currentUser) => {
-    if (!currentUser) return;
-
+  const fetchChatHistory = async () => {
     try {
-      const sessionsRef = collection(db, 'users', currentUser.uid, 'sessions');
+      const sessionsRef = collection(db, 'users', userId, 'sessions');
       const q = query(sessionsRef, orderBy('createdAt', 'desc'));
       const querySnapshot = await getDocs(q);
       const history = querySnapshot.docs.map((doc) => ({
@@ -263,7 +263,7 @@ function ChatUI() {
   // Delete a chat
   const deleteChat = async (chatIdToDelete) => {
     try {
-      const chatRef = doc(db, 'users', user.uid, 'sessions', chatIdToDelete);
+      const chatRef = doc(db, 'users', userId, 'sessions', chatIdToDelete);
       await deleteDoc(chatRef);
       setChatHistory((prev) => prev.filter((chat) => chat.id !== chatIdToDelete));
       if (chatId === chatIdToDelete) {
@@ -281,14 +281,6 @@ function ChatUI() {
   // Open the camera for photo capture
   const handleCameraOpen = async () => {
     if (isProcessing) return;
-    if (isLoadingAuth) {
-      announceStatus('Please wait, authentication is still loading.');
-      return;
-    }
-    if (!user) {
-      announceStatus('Please sign in to use the camera.');
-      return;
-    }
     if (!chatId) {
       announceStatus('Please start a new chat session.');
       return;
@@ -439,39 +431,17 @@ function ChatUI() {
   }, [input]);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setIsLoadingAuth(false);
-      if (currentUser) {
-        console.log('User authenticated:', currentUser.uid);
-        fetchChatHistory(currentUser);
-      } else {
-        console.log('No user authenticated');
-        setChatId(null);
-        localStorage.removeItem('chatId');
-        setMessages([]);
-        setChatHistory([]);
-        announceStatus('User signed out. Please sign in to continue.');
-      }
-    });
-    return () => unsubscribe();
+    // Load chat history on component mount
+    fetchChatHistory();
   }, []);
 
   const handleNewChat = async () => {
-    if (isLoadingAuth) {
-      announceStatus('Please wait, authentication is still loading.');
-      return;
-    }
-    if (!user) {
-      announceStatus('Please sign in to start a new chat.');
-      return;
-    }
     setIsTyping(false);
     setIsNavbarHidden(false);
     setImage(null);
     setSelectedExtension(null);
     announceStatus('New chat started');
-    await initializeChatSession(user);
+    await initializeChatSession();
   };
 
   const handleInputChange = (e) => {

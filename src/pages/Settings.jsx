@@ -1,9 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import './Settings.css';
-import { auth } from '../config/firebase';
 
 function Settings() {
-  const [userProfile, setUserProfile] = useState(null);
   const [settings, setSettings] = useState({
     theme: 'dark',
     voiceModule: 'default',
@@ -36,31 +34,11 @@ function Settings() {
   const announceTimeoutRef = useRef(null);
   const customVoiceInputRef = useRef(null);
 
-  // Load user profile and settings
+  // Load settings
   useEffect(() => {
-    const storedProfile = localStorage.getItem('userProfile');
-    setUserProfile(storedProfile ? JSON.parse(storedProfile) : null);
-
-    const unsubscribe = auth.onAuthStateChanged((user) => {
-      if (user) {
-        const profile = {
-          displayName: user.displayName,
-          email: user.email,
-          photoURL: user.photoURL,
-        };
-        setUserProfile(profile);
-        localStorage.setItem('userProfile', JSON.stringify(profile));
-      } else {
-        setUserProfile(null);
-        localStorage.removeItem('userProfile');
-      }
-    });
-
     const storedSettings = localStorage.getItem('appSettings');
     const initialSettings = storedSettings ? JSON.parse(storedSettings) : settings;
     setSettings(initialSettings);
-
-    return () => unsubscribe();
   }, []);
 
   // Load voices for speech synthesis
@@ -218,25 +196,10 @@ function Settings() {
 
   return (
     <div className={`settings-page ${previewTheme || settings.theme} font-${settings.fontSize} ${settings.highContrast ? 'high-contrast' : ''}`}>
-      {userProfile ? (
-        <div className="user-profile-container settings-glass">
-          <h2>User Profile & Settings</h2>
-          <div className="profile-info">
-            <img
-              src={userProfile.photoURL || '/default-profile.png'}
-              alt="User profile"
-              className="profile-pic"
-            />
-            <h3>{userProfile.displayName}</h3>
-            <p>{userProfile.email}</p>
-          </div>
-        </div>
-      ) : (
-        <div className="user-profile-container settings-glass">
-          <h2>User Profile & Settings</h2>
-          <p>Please log in to view your profile.</p>
-        </div>
-      )}
+      <div className="user-profile-container settings-glass">
+        <h2>Settings</h2>
+        <p>Configure your Vision Talk experience</p>
+      </div>
 
       <div className="settings-container settings-glass">
         <h2>App Settings</h2>
