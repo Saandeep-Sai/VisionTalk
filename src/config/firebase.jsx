@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 // Validate Firebase configuration from environment variables
@@ -36,8 +37,10 @@ try {
   throw new Error('Firebase initialization failed. Please check your configuration.');
 }
 
-// Initialize Firestore
+// Initialize Firestore and Auth
 const db = getFirestore(app);
+const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
 
 // Export initialized services
-export { db };
+export { db, auth, googleProvider };

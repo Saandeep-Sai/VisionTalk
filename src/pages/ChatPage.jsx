@@ -17,14 +17,15 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import AudiotrackIcon from '@mui/icons-material/Audiotrack';
 import './ChatPage.css';
-import { db } from '../config/firebase';
+import { db, auth } from '../config/firebase';
 import { collection, doc, setDoc, updateDoc, arrayUnion, serverTimestamp, query, getDocs, deleteDoc, orderBy } from 'firebase/firestore';
+import { onAuthStateChanged } from 'firebase/auth';
 
 // Get or create a local user ID for anonymous users
 const getLocalUserId = () => {
   let userId = localStorage.getItem('localUserId');
   if (!userId) {
-    userId = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    userId = `guest_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     localStorage.setItem('localUserId', userId);
   }
   return userId;
@@ -41,7 +42,7 @@ function ChatUI() {
   const [selectedExtension, setSelectedExtension] = useState(null);
   const [chatId, setChatId] = useState(localStorage.getItem('chatId') || null);
   const [chatHistory, setChatHistory] = useState([]);
-  const userId = getLocalUserId(); // Use local user ID instead of auth
+  const [user, setUser] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isSidebarHidden, setIsSidebarHidden] = useState(false);
@@ -181,73 +182,94 @@ function ChatUI() {
     };
   }, [cameraStream]);
 
-  // Initialize a new chat session in Firestore
+  // Initialize a new chat session
   const initializeChatSession = async () => {
     const newChatId = Date.now().toString();
-    const chatRef = doc(db, 'users', userId, 'sessions', newChatId);
-    try {
-      await setDoc(chatRef, {
-        createdAt: serverTimestamp(),
-        messages: [],
-      });
-      console.log(`Chat session initialized with ID: ${newChatId} for user: ${userId}`);
-      setChatId(newChatId);
-      localStorage.setItem('chatId', newChatId);
-      setMessages([]);
-      await fetchChatHistory();
-    } catch (err) {
-      console.error('Error initializing chat session:', err.message, err.code);
-      announceStatus('Failed to start a new chat. Please try again.');
+    
+    if (user) {
+      // Authenticated user - save to Firestore
+      const chatRef = doc(db, 'users', user.uid, 'sessions', newChatId);
+      try {
+        await setDoc(chatRef, {
+          createdAt: serverTimestamp(),
+          messages: [],
+        });
+        console.log(`Chat session initialized in Firestore with ID: ${newChatId}`);
+        await fetchChatHistory();
+      } catch (err) {
+        console.error('Error initializing chat session:', err.message);
+        announceStatus('Failed to start a new chat. Please try again.');
+        return;
+      }
+    } else {
+      // Guest user - save to localStorage
+      console.log(`Guest chat session initialized with ID: ${newChatId}`);
     }
+    
+    setChatId(newChatId);
+    localStorage.setItem('chatId', newChatId);
+    setMessages([]);
   };
 
-  // Save messages to Firestore
+  // Save messages (to Firestore if authenticated, localStorage otherwise)
   const saveMessageToFirestore = async (message) => {
     if (!chatId) {
       console.error('No chat session active.');
-      announceStatus('No active chat session. Please start a new chat.');
       return;
     }
 
-    const chatRef = doc(db, 'users', userId, 'sessions', chatId);
-    try {
-      await updateDoc(chatRef, {
-        messages: arrayUnion({
-          ...message,
-          createdAt: serverTimestamp(),
-        }),
-      });
-      console.log(`Message saved to Firestore for chatId: ${chatId}`);
-    } catch (err) {
-      console.error('Error saving message to Firestore:', err.message, err.code);
-      announceStatus('Failed to save message. It may not persist.');
+    if (user) {
+      // Authenticated user - save to Firestore
+      const chatRef = doc(db, 'users', user.uid, 'sessions', chatId);
+      try {
+        await updateDoc(chatRef, {
+          messages: arrayUnion({
+            ...message,
+            createdAt: serverTimestamp(),
+          }),
+        });
+        console.log(`Message saved to Firestore for chatId: ${chatId}`);
+      } catch (err) {
+        console.error('Error saving message to Firestore:', err.message);
+      }
+    } else {
+      // Guest user - save to localStorage
+      const sessionKey = `chat_session_${chatId}`;
+      const existingSession = JSON.parse(localStorage.getItem(sessionKey) || '[]');
+      existingSession.push({ ...message, createdAt: new Date().toISOString() });
+      localStorage.setItem(sessionKey, JSON.stringify(existingSession));
+      console.log(`Message saved to localStorage for chatId: ${chatId}`);
     }
   };
 
-  // Fetch chat history for the current user
+  // Fetch chat history
   const fetchChatHistory = async () => {
-    try {
-      const sessionsRef = collection(db, 'users', userId, 'sessions');
-      const q = query(sessionsRef, orderBy('createdAt', 'desc'));
-      const querySnapshot = await getDocs(q);
-      const history = querySnapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
-      setChatHistory(history);
-      console.log('Chat history fetched:', history);
+    if (user) {
+      // Authenticated user - fetch from Firestore
+      try {
+        const sessionsRef = collection(db, 'users', user.uid, 'sessions');
+        const q = query(sessionsRef, orderBy('createdAt', 'desc'));
+        const querySnapshot = await getDocs(q);
+        const history = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+        setChatHistory(history);
+        console.log('Chat history fetched from Firestore:', history);
 
-      // Auto-load the most recent chat if no chatId is set
-      if (history.length > 0 && !chatId) {
-        const mostRecentChat = history[0];
-        setChatId(mostRecentChat.id);
-        localStorage.setItem('chatId', mostRecentChat.id);
-        setMessages(mostRecentChat.messages || []);
-        announceStatus(`Loaded most recent chat with ID: ${mostRecentChat.id}`);
+        // Auto-load the most recent chat if no chatId is set
+        if (history.length > 0 && !chatId) {
+          const mostRecentChat = history[0];
+          setChatId(mostRecentChat.id);
+          localStorage.setItem('chatId', mostRecentChat.id);
+          setMessages(mostRecentChat.messages || []);
+        }
+      } catch (err) {
+        console.error('Error fetching chat history:', err.message);
       }
-    } catch (err) {
-      console.error('Error fetching chat history:', err.message, err.code);
-      announceStatus('Failed to load chat history.');
+    } else {
+      // Guest user - localStorage doesn't persist history across sessions
+      setChatHistory([]);
     }
   };
 
@@ -262,19 +284,24 @@ function ChatUI() {
 
   // Delete a chat
   const deleteChat = async (chatIdToDelete) => {
-    try {
-      const chatRef = doc(db, 'users', userId, 'sessions', chatIdToDelete);
-      await deleteDoc(chatRef);
-      setChatHistory((prev) => prev.filter((chat) => chat.id !== chatIdToDelete));
-      if (chatId === chatIdToDelete) {
-        setChatId(null);
-        localStorage.removeItem('chatId');
-        setMessages([]);
+    if (user) {
+      // Authenticated user - delete from Firestore
+      try {
+        const chatRef = doc(db, 'users', user.uid, 'sessions', chatIdToDelete);
+        await deleteDoc(chatRef);
+        setChatHistory((prev) => prev.filter((chat) => chat.id !== chatIdToDelete));
+        announceStatus('Chat deleted successfully.');
+      } catch (err) {
+        console.error('Error deleting chat:', err.message);
+        announceStatus('Failed to delete chat.');
+        return;
       }
-      announceStatus('Chat deleted successfully.');
-    } catch (err) {
-      console.error('Error deleting chat:', err.message, err.code);
-      announceStatus('Failed to delete chat.');
+    }
+    
+    if (chatId === chatIdToDelete) {
+      setChatId(null);
+      localStorage.removeItem('chatId');
+      setMessages([]);
     }
   };
 
@@ -431,8 +458,18 @@ function ChatUI() {
   }, [input]);
 
   useEffect(() => {
-    // Load chat history on component mount
-    fetchChatHistory();
+    // Monitor auth state changes
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      if (currentUser) {
+        console.log('User authenticated:', currentUser.uid);
+        fetchChatHistory();
+      } else {
+        console.log('No user authenticated - guest mode');
+        setChatHistory([]);
+      }
+    });
+    return () => unsubscribe();
   }, []);
 
   const handleNewChat = async () => {
@@ -964,6 +1001,12 @@ function ChatUI() {
 
   return (
     <div className="chat-container">
+      {!user && (
+        <div className="guest-mode-banner">
+          <span>📝 Guest Mode: Chats are temporary.</span>
+          <Link to="/login" className="banner-login-btn">Login to Save</Link>
+        </div>
+      )}
       <style>
         {`
           .chat-container {
